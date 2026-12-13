@@ -1,0 +1,102 @@
+openapi: 3.0.3
+info:
+  title: AI Assistant Blueprint API (core contract)
+  version: 0.1.0
+  description: Proposed partial machine-readable contract; implementation not started.
+servers:
+  - url: http://127.0.0.1:8000/v1
+paths:
+  /health:
+    get:
+      responses:
+        '200':
+          description: Ready
+  /conversations/{id}/messages:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string}
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: {type: string, minLength: 1, maxLength: 12000}
+                document_ids:
+                  type: array
+                  items: {type: string}
+      responses:
+        '200':
+          description: Answer or abstention
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Answer'
+        '422':
+          description: Invalid request
+        '503':
+          description: Dependency unavailable
+  /documents:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+      responses:
+        '202':
+          description: Accepted for indexing
+        '413':
+          description: File too large
+        '415':
+          description: Unsupported file type
+  /approvals/{id}:
+    post:
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision, action_hash]
+              properties:
+                decision: {type: string, enum: [approve, reject]}
+                action_hash: {type: string}
+      responses:
+        '200':
+          description: Decision recorded
+        '409':
+          description: Expired, mismatched or consumed request
+components:
+  schemas:
+    Answer:
+      type: object
+      required: [message_id, answer, citations, outcome, trace_id]
+      properties:
+        message_id: {type: string}
+        answer: {type: string}
+        outcome: {type: string, enum: [answered, abstained]}
+        trace_id: {type: string}
+        citations:
+          type: array
+          items:
+            type: object
+            required: [document_id, chunk_id]
+            properties:
+              document_id: {type: string}
+              chunk_id: {type: string}
+              page: {type: integer, nullable: true}
